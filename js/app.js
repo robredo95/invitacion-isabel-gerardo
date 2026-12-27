@@ -4,6 +4,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const C = CONFIG;
+const A = window.ANIM || {};
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = v => Math.max(0, Math.min(1, v));
 let lang = "es";
@@ -17,35 +18,97 @@ const maxPases = guest ? guest.pases : C.pasesPorDefecto;
 
 /* Ramos botánicos: eucalipto + gypsophila seca */
 const rand = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const HOJA = {
+  redonda: { d: "M2 0C2-6 7-10 12.5-9.5 18.5-9 22-4 21.5 1.5 21 7 16 10.5 10.5 9.5 5.5 8.5 2 5 2 0Z", vena: "M3 0Q11-.6 19.5-.4" },
+  larga:   { d: "M1 0C7-4.6 17-5 28-.6 17 4 7 4 1 0Z", vena: "M2 0Q14-.6 26-.5" },
+  pluma:   { d: "M0 0C6-4 18-5.5 34-.4 18 5 6 4 0 0Z", vena: "M1 0H32" }
+};
 const ramo = seed => {
-  const r = rand(seed * 7 + 3), id = "o" + seed;
+  const r = rand(seed * 7 + 3), id = "o" + seed, f = v => v.toFixed(1);
   let stems = "", leaves = "", dots = "";
-  const n = 7;
+  const KINDS = ["euc", "gyp", "euc", "seed", "euc", "gyp", "grass"];
+  const n = KINDS.length;
+  const leaf = (shape, x, y, a, s, fill, i, op = 1) => {
+    const h = HOJA[shape];
+    leaves += `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(a)}) scale(${s.toFixed(2)})"><g class="lf" style="--i:${i}s" opacity="${op.toFixed(2)}">` +
+      `<path d="${h.d}" fill="url(#${id}${fill})"/><path d="${h.vena}" fill="none" stroke="#33251d" stroke-width=".6" opacity=".22"/></g></g>`;
+  };
+  const floret = (x, y, i) => {
+    for (let q = 0, m = 3 + (r() * 3 | 0); q < m; q++) {
+      const a = r() * Math.PI * 2, d = q ? 2.2 + r() * 2.6 : 0;
+      dots += `<circle class="dt" style="--i:${i}s" cx="${f(x + Math.cos(a) * d)}" cy="${f(y + Math.sin(a) * d)}" r="${(1.3 + r() * 1.1).toFixed(1)}" fill="#f5efe6" stroke="#d4bc9b" stroke-width=".5"/>`;
+    }
+  };
   for (let s = 0; s < n; s++) {
-    const ang = (8 + s * (74 / (n - 1)) + (r() - .5) * 6) * Math.PI / 180, len = 150 + r() * 140;
-    const ex = 8 + Math.cos(ang) * len, ey = 8 + Math.sin(ang) * len;
-    const bend = (r() - .5) * 60, cx = 8 + Math.cos(ang) * len * .5 - Math.sin(ang) * bend, cy = 8 + Math.sin(ang) * len * .5 + Math.cos(ang) * bend;
-    stems += `<path pathLength="1" d="M8 8Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}"/>`;
-    const dried = s % 3 === 1;
-    for (let k = 2; k <= 9; k++) {
-      const t = k / 10, px = (1 - t) ** 2 * 8 + 2 * (1 - t) * t * cx + t * t * ex, py = (1 - t) ** 2 * 8 + 2 * (1 - t) * t * cy + t * t * ey;
-      const nx = -Math.sin(ang), ny = Math.cos(ang), sd = k % 2 ? 1 : -1, off = 9 + r() * 5;
-      const lx = px + nx * off * sd, ly = py + ny * off * sd, i = (.25 + s * .12 + k * .07).toFixed(2);
-      if (dried) {
-        for (let q = 0; q < 3; q++) dots += `<circle class="dt" style="--i:${i}s" cx="${(lx + (r() - .5) * 14).toFixed(1)}" cy="${(ly + (r() - .5) * 14).toFixed(1)}" r="${(1.6 + r() * 2).toFixed(1)}" fill="${r() > .5 ? "#fbf6ee" : "#d9c7ab"}" stroke="#b8a690" stroke-width=".5"/>`;
-      } else {
-        const rx = (10 + r() * 8) * (1 - t * .35), ry = rx * (.75 + r() * .2);
-        leaves += `<ellipse class="lf" style="--i:${i}s" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="url(#${id}${r() > .3 ? "s" : "t"})" opacity="${(.7 + r() * .3).toFixed(2)}"/>`;
+    const kind = KINDS[(s + seed) % n];
+    const ang = (9 + s * (72 / (n - 1)) + (r() - .5) * 6) * Math.PI / 180;
+    const len = (kind === "gyp" ? 160 : kind === "grass" ? 190 : 175) + r() * 110;
+    const ux = Math.cos(ang), uy = Math.sin(ang), bend = (r() - .5) * 56;
+    const ex = 8 + ux * len, ey = 8 + uy * len, cx = 8 + ux * len * .5 - uy * bend, cy = 8 + uy * len * .5 + ux * bend;
+    const at = t => [(1 - t) ** 2 * 8 + 2 * (1 - t) * t * cx + t * t * ex, (1 - t) ** 2 * 8 + 2 * (1 - t) * t * cy + t * t * ey];
+    const dir = t => Math.atan2(2 * (1 - t) * (cy - 8) + 2 * t * (ey - cy), 2 * (1 - t) * (cx - 8) + 2 * t * (ex - cx)) * 180 / Math.PI;
+    const del = t => (.25 + s * .1 + t * .9).toFixed(2);
+    const thin = kind === "gyp" || kind === "grass";
+    stems += `<path class="st" pathLength="1" stroke-width="${thin ? .7 : 1.15}" d="M8 8Q${f(cx)} ${f(cy)} ${f(ex)} ${f(ey)}"/>`;
+    const twig = (t, side, l) => {
+      const [x, y] = at(t), a = (dir(t) + side * (32 + r() * 14)) * Math.PI / 180;
+      const tx = x + Math.cos(a) * l, ty = y + Math.sin(a) * l;
+      stems += `<path class="st" pathLength="1" stroke-width=".6" d="M${f(x)} ${f(y)}Q${f(x + Math.cos(a) * l * .5 + side * 3)} ${f(y + Math.sin(a) * l * .5)} ${f(tx)} ${f(ty)}"/>`;
+      return [tx, ty, a * 180 / Math.PI];
+    };
+    if (kind === "euc") {
+      for (let t = .3 + r() * .06; t < .95; t += .105) {
+        const [x, y] = at(t), sc = (.92 - t * .42) * (.85 + r() * .25), fill = r() > .82 ? "d" : "s";
+        for (const sd of [-1, 1]) leaf("redonda", x, y, dir(t) + sd * (62 - t * 22) + (r() - .5) * 10, sc, fill, del(t), .85 + r() * .15);
       }
+      const [x, y] = at(1); leaf("redonda", x, y, dir(1), .5, "s", del(1));
+      const [tx, ty, ta] = twig(.4 + r() * .15, r() > .5 ? 1 : -1, 34 + r() * 14);
+      leaf("redonda", tx, ty, ta, .55, "s", del(.6));
+      leaf("redonda", tx, ty, ta + 70, .45, "s", del(.62)); leaf("redonda", tx, ty, ta - 70, .45, "s", del(.62));
+    } else if (kind === "seed") {
+      for (let k = 0, t = .22; t < .92; t += .1, k++) {
+        const [x, y] = at(t), sd = k % 2 ? 1 : -1;
+        leaf("larga", x, y, dir(t) + sd * (40 + r() * 12), 1 - t * .4, r() > .6 ? "t" : "s", del(t), .9);
+      }
+      for (const t of [.55, .75, .97]) {
+        const [x, y] = at(t), nx = Math.cos((dir(t) + 90) * Math.PI / 180), ny = Math.sin((dir(t) + 90) * Math.PI / 180);
+        for (let q = -1; q <= 1; q++) dots += `<circle class="dt" style="--i:${del(t)}s" cx="${f(x + nx * q * 4.5)}" cy="${f(y + ny * q * 4.5)}" r="2.2" fill="url(#${id}t)" stroke="#94694c" stroke-width=".4"/>`;
+      }
+    } else if (kind === "gyp") {
+      for (let t = .38; t < .97; t += .11 + r() * .04) {
+        const [tx, ty] = twig(t, r() > .5 ? 1 : -1, 12 + r() * 14);
+        floret(tx, ty, del(t));
+      }
+      floret(...at(1), del(1));
+    } else {
+      const [x, y] = at(.88);
+      leaf("pluma", x, y, dir(.88), 1.15, "t", del(.9), .9);
+      for (const t of [.6, .72]) { const [px, py] = at(t); leaf("larga", px, py, dir(t) + (t > .65 ? 28 : -28), .55, "d", del(t), .8); }
     }
   }
   return `<svg viewBox="0 0 320 320" aria-hidden="true"><defs>
-    <radialGradient id="${id}s" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#b9c3b3"/><stop offset=".7" stop-color="#8a9886"/><stop offset="1" stop-color="#6f7d6b"/></radialGradient>
-    <radialGradient id="${id}t" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#d8c6ad"/><stop offset="1" stop-color="#9a8170"/></radialGradient>
-    <filter id="${id}w"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="${seed}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></defs>
-    <g fill="none" stroke="#8c705c" stroke-width="1.1" stroke-linecap="round" opacity=".8">${stems}</g><g filter="url(#${id}w)">${leaves}</g><g>${dots}</g></svg>`;
+    <radialGradient id="${id}s" cx=".3" cy=".4" r=".9"><stop offset="0" stop-color="#a9bd9f"/><stop offset=".65" stop-color="#7d9a74"/><stop offset="1" stop-color="#5f7a57"/></radialGradient>
+    <linearGradient id="${id}t" x1="0" x2="1"><stop offset="0" stop-color="#94694c"/><stop offset="1" stop-color="#d4bc9b"/></linearGradient>
+    <linearGradient id="${id}d" x1="0" x2="1"><stop offset="0" stop-color="#d4bc9b"/><stop offset="1" stop-color="#ece2d2"/></linearGradient></defs>
+    <g fill="none" stroke="#94694c" stroke-linecap="round">${stems}</g><g>${leaves}</g><g>${dots}</g></svg>`;
 };
 document.querySelectorAll("[data-orn]").forEach(el => el.innerHTML = ramo(+el.dataset.orn));
+let paired = false;
+function parear() {
+  if (paired) return; paired = true;
+  const add = (sec, pos, seed) => {
+    const c = document.createElement("div");
+    c.className = `corner ${pos}`; c.dataset.orn = seed; c.innerHTML = ramo(seed);
+    sec.prepend(c);
+  };
+  const secs = [...document.querySelectorAll("main > section")].filter(s => !s.hidden);
+  let seed = 1;
+  for (let i = 1; i < secs.length - 1; i++) {
+    const d = (i - 1) % 2 ? "r" : "l";
+    add(secs[i], `b${d}`, seed++);
+    add(secs[i + 1], `t${d}`, seed++);
+  }
+}
 
 /* Fotos: cada "fotos/x.jpg" del config se sirve como WebP en dos tamaños
    (fotos/x-movil.webp 800 px y fotos/x-pc.webp 1200 px); el navegador elige según la pantalla.
@@ -132,6 +195,7 @@ function render() {
   const M = C.mostrar || {};
   $("menu").closest("section").hidden = M.menu === false;
   $("hoteles").closest("section").hidden = M.hospedaje === false;
+  parear();
   $("menu").innerHTML = C.menu.map(m => `<li><span>${esc(T(m.tiempo))}</span><b>${esc(T(m.plato))}</b></li>`).join("");
 
   $("hospNote").textContent = T(C.hospedaje.nota);
@@ -159,6 +223,7 @@ function render() {
   if (guest) { $("pass").hidden = false; $("pass").innerHTML = `<p class="over" style="margin:0">${esc(U.pase)}</p><p class="n" style="margin:8px 0 4px">${esc(guest.nombre)}</p><hr class="dots"><div class="nums"><div><b>${esc(guest.pases)}</b><span class="cz" style="font-size:11px">${esc(U.lugaresT)}</span></div>${guest.mesa ? `<div><b>${esc(guest.mesa)}</b><span class="cz" style="font-size:11px">${esc(U.mesa)}</span></div>` : ""}</div>`; }
   $("rsvpOut").textContent = "";
   $("tag").textContent = C.hashtag; $("grupo").href = C.grupoFotos; $("fSong").placeholder = U.cancionPh; $("songOut").textContent = "";
+  A.marquee?.($("marquee"), `${C.novia} & ${C.novio}  ·  ${C.fechaCorta.replace(/\s*·\s*/g, ".")}  ·  `);
   setBtn(!audio.paused);
   prepare();
 }
@@ -221,21 +286,31 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { was
 
 /* Entradas (una vez) */
 let started = false;
-const io = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { const t = x.target; (t._kids || [t]).forEach(k => k.classList.add("in")); io.unobserve(t); } }), { threshold: .12 });
-const watch = el => { if (el.dataset.a === "write") { const p = el.parentElement; (p._kids ||= []).push(el); io.observe(p); } else io.observe(el); };
+const REVEAL = "[data-a],.corner,[data-fx]:not([data-fx=out])";
+const io = new IntersectionObserver(es => es.forEach(x => {
+  if (!x.isIntersecting) return;
+  x.target.classList.add("in");
+  x.target.closest("section")?.setAttribute("data-seen", "");
+  io.unobserve(x.target);
+}), { threshold: .12 });
 function prepare() {
-  document.querySelectorAll("[data-a]:not([data-obs]),.corner:not([data-obs])").forEach(el => {
+  document.querySelectorAll(".cards").forEach(g => [...g.children].forEach((c, i) => c.style.setProperty("--d", (i % 3) * .12 + "s")));
+  document.querySelectorAll(REVEAL.split(",").map(s => s + ":not([data-obs])").join(",")).forEach(el => {
     if (el.dataset.d) el.style.setProperty("--d", el.dataset.d + "s");
-    if (reduce) { el.classList.add("in"); return; }
-    if (started) { el.dataset.obs = 1; watch(el); }
+    if (reduce || (started && el.closest("[data-seen]"))) {
+      el.dataset.obs = 1; el.style.transition = "none"; el.classList.add("in");
+      void el.offsetWidth; el.style.transition = ""; return;
+    }
+    if (started) { el.dataset.obs = 1; io.observe(el); }
   });
-  fxEls = [...document.querySelectorAll("[data-fx]")];
+  document.querySelectorAll("h2[data-i]").forEach(el => A.letters?.(el, { stagger: .05, from: "26px" }));
+  ["n1", "n2", "footNames"].forEach(id => A.letters?.($(id), { stagger: .07, from: "30px" }));
+  fxEls = [...document.querySelectorAll("[data-fx=out]")];
 }
 
 /* Motor de scroll: fotos fijas que se disuelven + contenido que aparece y se desvanece */
 const scenes = [...document.querySelectorAll(".scene")];
 let fxEls = [], ticking = false;
-const big = () => innerWidth > 800;
 function frame() {
   ticking = false;
   const vh = innerHeight;
@@ -250,19 +325,14 @@ function frame() {
     const st = sc.querySelector(".stage");
     st.style.opacity = o.toFixed(3);
     const bg = sc.querySelector(".sbg");
-    if (!sc.classList.contains("first") || started) bg.style.transform = `scale(${(1.02 + p * .1).toFixed(4)})`;
-    bg.style.filter = o < .995 && big() ? `blur(${((1 - o) * 14).toFixed(1)}px)` : "none";
+    if (!first) bg.style.transform = `scale(${(1.02 + p * .1).toFixed(4)})`;
   }
   for (const el of fxEls) {
     const r = el.getBoundingClientRect();
-    if (r.bottom < -80 || r.top > vh + 80) { el.style.opacity = 0; continue; }
-    const mode = el.dataset.fx;
-    const inO = mode === "out" ? 1 : clamp((vh - r.top) / (vh * .3));
-    const outO = clamp((r.bottom - vh * .02) / (vh * .34));
-    const o = Math.min(inO, outO);
+    if (r.bottom < -80 || r.top > vh + 80) continue;
+    const o = clamp((r.bottom - vh * .02) / (vh * .34));
     el.style.opacity = o.toFixed(3);
-    el.style.translate = `0 ${((1 - inO) * 50 - (1 - outO) * 40).toFixed(1)}px`;
-    el.style.filter = o < .99 && big() ? `blur(${((1 - o) * 9).toFixed(1)}px)` : "none";
+    el.style.translate = `0 ${(-(1 - o) * 40).toFixed(1)}px`;
   }
   /* galería: cada foto entra desde su lado y se acomoda girando */
   for (const el of document.querySelectorAll(".print")) {
@@ -284,7 +354,7 @@ function petals() {
   const cv = $("petals"), cx = cv.getContext("2d"); let W, H; const dpr = Math.min(2, devicePixelRatio || 1);
   const size = () => { W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; };
   size(); addEventListener("resize", size);
-  const cols = ["#d9c7ab", "#efe4d3", "#9aa596", "#fbf6ee"];
+  const cols = ["#d4bc9b", "#ece2d2", "#7d9a74", "#f5efe6"];
   const P = Array.from({ length: innerWidth < 600 ? 9 : 15 }, () => ({ x: Math.random(), y: Math.random(), s: 5 + Math.random() * 8, v: .0002 + Math.random() * .0005, a: Math.random() * 6, w: .5 + Math.random(), c: cols[Math.random() * 4 | 0] }));
   let run = true; document.addEventListener("visibilitychange", () => { run = !document.hidden; if (run) requestAnimationFrame(f); });
   function f() {
@@ -294,7 +364,7 @@ function petals() {
       p.y += p.v; p.a += .01 * p.w; if (p.y > 1.05) { p.y = -.05; p.x = Math.random(); }
       const x = (p.x + Math.sin(p.a) * .03) * W, y = p.y * H, s = p.s * dpr;
       cx.save(); cx.translate(x, y); cx.rotate(p.a); cx.scale(1, .55 + .45 * Math.sin(p.a * 1.7));
-      cx.globalAlpha = .5; cx.fillStyle = p.c; cx.beginPath(); cx.ellipse(0, 0, s, s * .6, 0, 0, Math.PI * 2); cx.fill(); cx.restore();
+      cx.globalAlpha = .6; cx.fillStyle = p.c; cx.beginPath(); cx.ellipse(0, 0, s, s * .6, 0, 0, Math.PI * 2); cx.fill(); cx.restore();
     }
     requestAnimationFrame(f);
   }
@@ -303,18 +373,23 @@ function petals() {
 
 /* Abrir sobre */
 let opened = false;
+const alInicio = () => { lenis?.scrollTo(0, { immediate: true, force: true }); scrollTo(0, 0); };
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 const abrir = () => {
   if (opened) return; opened = true;
+  alInicio();
   $("sobre").classList.add("open");
   if (C.musica) { audio.volume = 0; play(); let v = 0; const fd = setInterval(() => { v = Math.min(1, v + .04); audio.volume = v; if (v >= 1) clearInterval(fd); }, 120); }
   setTimeout(() => {
-    document.body.style.overflow = ""; started = true;
+    alInicio(); document.body.style.overflow = ""; lenis?.start(); started = true;
     $("hero").classList.add("go");
-    document.querySelectorAll("[data-a]:not(.in),.corner:not(.in)").forEach(el => { el.dataset.obs = 1; watch(el); });
+    document.querySelectorAll(REVEAL.split(",").map(s => s + ":not(.in)").join(",")).forEach(el => { el.dataset.obs = 1; io.observe(el); });
     petals(); frame();
   }, reduce ? 0 : 1900);
 };
 document.body.style.overflow = "hidden";
+const lenis = A.smooth?.() || null;
+alInicio();
 $("sobreEnv").addEventListener("click", abrir);
 
 /* Idioma */
@@ -331,4 +406,5 @@ const tick = () => {
 };
 
 render(); tick(); setInterval(tick, 1000); frame();
+A.scrollTied?.();
 }

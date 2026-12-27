@@ -34,7 +34,7 @@ const CONFIG = {
   ],
   vestimenta: { titulo: { es: "Formal · Etiqueta", en: "Formal attire" },
     nota: { es: "Te sugerimos tonos tierra y neutros. Te pedimos reservar el color blanco para la novia.", en: "Earthy and neutral tones are welcome. Please reserve white for the bride." },
-    colores: ["#4a2c1d", "#9a8170", "#c9b9a3", "#9aa596"] },
+    colores: ["#33251d", "#8c705c", "#c9b9a3", "#8a9886"] },
   menu: [
     { tiempo: { es: "Entrada", en: "Starter" }, plato: { es: "Crema de ayote con pan artesanal", en: "Squash soup with artisan bread" } },
     { tiempo: { es: "Plato fuerte", en: "Main course" }, plato: { es: "Lomo de res en salsa de vino tinto, puré de papa y vegetales asados", en: "Beef tenderloin in red wine sauce, mashed potatoes and roasted vegetables" } },

@@ -32,7 +32,7 @@ Se abre con doble clic en `index.html` o con Live Server en VS Code.
 
 ## Reglas de diseño acordadas
 
-- **Paleta (propuesta de decoración):** espresso `#33251d`, taupe `#8c705c`, sand `#c9b9a3`, soft dune `#ece2d2`, vanilla `#f5efe6`, sage `#8a9886` (solo como acento: hojas y sello).
+- **Paleta (propuesta de decoración):** espresso `#33251d`, taupe `#94694c`, sand `#d4bc9b`, soft dune `#ece2d2`, vanilla `#f5efe6`, sage `#7d9a74` (solo como acento: hojas y sello). Taupe, sand y sage se avivaron en diciembre de 2026 (antes `#8c705c`, `#c9b9a3`, `#8a9886`); las muestras de vestimenta de `config.js` conservan los tonos originales.
 - **Tipografías:** Corinthia (nombres y títulos), Cinzel (fechas, horas, etiquetas y botones, en mayúsculas espaciadas), EB Garamond (textos). Evitar fuentes "de IA" (Jost, Inter, etc.).
 - **Motivo:** arco (marcos de fotos, tarjetas, paneles), ramos de eucalipto y gypsophila seca.
 - **Nada plano:** cada sección lleva fondo con textura (lino claro, soft dune o espresso con veta) o una foto fija de fondo. Los paneles sobre fotos son de vidrio (`.glass`, `.glass.light`).
